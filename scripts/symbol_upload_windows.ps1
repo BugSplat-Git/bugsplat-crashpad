@@ -7,40 +7,66 @@ param(
     [Parameter(Mandatory=$true)][string]$clientSecret
 )
 
+# The BugSplat CLI release to download. To move to a newer release, change both values; the
+# checksum is in the .sha256 file beside the archive on the release page.
+$cliVersion = "0.2.0"
+$cliSha256 = "REPLACE_WITH_V0.2.0_SHA256"
+
 $rootPath = Split-Path -Parent $PSScriptRoot
 $toolsDir = Join-Path $rootPath "tools\windows"
-$symbolUploader = Join-Path $toolsDir "symbol-upload-windows.exe"
+$cliDir = Join-Path $toolsDir "bugsplat-cli-$cliVersion"
+$cli = Join-Path $cliDir "bugsplat.exe"
 
-# Create tools directory if it doesn't exist
-if (-not (Test-Path $toolsDir)) {
-    Write-Host "Creating tools directory: $toolsDir"
-    New-Item -ItemType Directory -Path $toolsDir -Force | Out-Null
-}
+# Download the BugSplat CLI if this version isn't there yet
+if (-not (Test-Path $cli)) {
+    if ($cliSha256 -like "REPLACE_WITH_*") {
+        Write-Error "The BugSplat CLI checksum in $PSCommandPath is a placeholder. Set `$cliSha256 to the SHA-256 of the v$cliVersion Windows archive."
+        exit 1
+    }
 
-# Download the symbol uploader if it doesn't exist
-if (-not (Test-Path $symbolUploader)) {
-    Write-Host "Downloading symbol-upload-windows.exe..."
+    $archiveName = "bugsplat-cli-x86_64-pc-windows-msvc.zip"
+    $url = "https://github.com/BugSplat-Git/bugsplat-cli/releases/download/v$cliVersion/$archiveName"
+    $tempDir = Join-Path ([System.IO.Path]::GetTempPath()) ([System.IO.Path]::GetRandomFileName())
+    New-Item -ItemType Directory -Path $tempDir -Force | Out-Null
+    $archive = Join-Path $tempDir $archiveName
+
     try {
-        Invoke-WebRequest -Uri "https://app.bugsplat.com/download/symbol-upload-windows.exe" -OutFile $symbolUploader
-        if (-not (Test-Path $symbolUploader)) {
-            Write-Error "Failed to download symbol-upload-windows.exe"
+        Write-Host "Downloading BugSplat CLI v$cliVersion..."
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        $ProgressPreference = "SilentlyContinue"
+        Invoke-WebRequest -Uri $url -OutFile $archive -UseBasicParsing
+
+        $actual = (Get-FileHash -Algorithm SHA256 -Path $archive).Hash
+        if ($actual -ne $cliSha256) {
+            Write-Error "Checksum mismatch for ${archiveName}: expected $cliSha256, got $actual"
             exit 1
         }
-        Write-Host "Successfully downloaded symbol-upload-windows.exe"
+
+        Expand-Archive -Path $archive -DestinationPath (Join-Path $tempDir "extracted") -Force
+        New-Item -ItemType Directory -Path $cliDir -Force | Out-Null
+        Move-Item -Path (Join-Path $tempDir "extracted\bugsplat.exe") -Destination $cli -Force
+        Write-Host "Downloaded BugSplat CLI to $cli"
     }
     catch {
-        Write-Error "Failed to download symbol-upload-windows.exe: $_"
+        Write-Error "Failed to download the BugSplat CLI: $_"
         exit 1
+    }
+    finally {
+        Remove-Item -Path $tempDir -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
 
 Write-Host "Uploading symbols from $symbolsDir"
 
-& $symbolUploader -b $database -a $appName -v $version -d $symbolsDir -f "**/*.pdb" -i $clientId -s $clientSecret -m
+# The CLI reads the credentials from the environment, which keeps them off its command line
+$env:BUGSPLAT_CLIENT_ID = $clientId
+$env:BUGSPLAT_CLIENT_SECRET = $clientSecret
+
+& $cli symbols upload -b $database -a $appName -v $version -d $symbolsDir -f "**/*.pdb" -m
 
 if ($LASTEXITCODE -ne 0) {
     Write-Error "Symbol upload failed with exit code $LASTEXITCODE"
     exit $LASTEXITCODE
 }
 
-Write-Host "Symbol upload completed successfully" 
+Write-Host "Symbol upload completed successfully"
