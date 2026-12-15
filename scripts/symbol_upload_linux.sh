@@ -11,15 +11,15 @@ clientSecret="$6"
 
 # The BugSplat CLI release to download. To move to a newer release, change the version and
 # both checksums; each is in the .sha256 file beside its archive on the release page.
-cliVersion="0.2.0"
+cliVersion="0.4.0"
 case "$(uname -m)" in
     x86_64)
         cliTarget="x86_64-unknown-linux-musl"
-        cliSha256="REPLACE_WITH_V0.2.0_SHA256"
+        cliSha256="67282193aedace3b326a9b46b625157ed96187fb6b1a106d5d70a81fd3670b5f"
         ;;
     aarch64 | arm64)
         cliTarget="aarch64-unknown-linux-musl"
-        cliSha256="REPLACE_WITH_V0.2.0_SHA256"
+        cliSha256="43973a93310bf0af5d376f5d88830ba297400c9d90b3f692089f72d53c6c2da5"
         ;;
     *)
         echo "Error: the BugSplat CLI has no build for $(uname -m)"
@@ -35,11 +35,6 @@ cli="${cliDir}/bugsplat"
 
 # Download the BugSplat CLI if this version isn't there yet
 if [ ! -x "${cli}" ]; then
-    if [[ "${cliSha256}" == REPLACE_WITH_* ]]; then
-        echo "Error: the BugSplat CLI checksum in $0 is a placeholder. Set it to the SHA-256 of bugsplat-cli-${cliTarget}.tar.gz from v${cliVersion}."
-        exit 1
-    fi
-
     archive="bugsplat-cli-${cliTarget}.tar.gz"
     tempDir="$(mktemp -d)"
     trap 'rm -rf "${tempDir}"' EXIT
