@@ -120,9 +120,9 @@ gclient
 
 ### Symbol Uploads
 
-Symbol uploads must be configured so that crash reports contain function names, file names, and line numbers. The symbol upload process uses BugSplat's [symbol-upload](https://github.com/BugSplat-Git/symbol-upload) utility, which is automatically downloaded as needed.
+Symbol uploads must be configured so that crash reports contain function names, file names, and line numbers. The symbol upload process uses the [BugSplat CLI](https://github.com/BugSplat-Git/bugsplat-cli) (`bugsplat symbols upload`). The upload scripts download a pinned release of the CLI to `tools/` the first time they run and check its SHA-256 before using it.
 
-On Windows, symbol-upload-windows.exe will search for `.pdb` files, on macOS symbol-upload-macos will search for `.dSYM` files, and on Linux, symbol-upload-linux will search for `.debug` files. All files are automatically converted to Crashpad/Breakpad compatible `.sym` files before uploading.
+On Windows the CLI searches for `.pdb` files, on macOS for `.dSYM` bundles, and on Linux for `.debug` files. All files are automatically converted to Crashpad/Breakpad compatible `.sym` files (`--dump-syms`) before uploading.
 
 To configure symbol upload, ensure you have:
 
